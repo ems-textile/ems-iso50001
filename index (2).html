@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMS ISO 50001 - Tableau de bord</title>
+<style>
+:root{--bg:#0f1218;--card:#181c25;--line:#262c38;--tx:#e6e9ef;--mut:#9aa4b2;--blue:#4f9dff;--org:#ff9f43;--grn:#2ecc71;--pur:#a78bfa;--yel:#f4d35e;--red:#ff5c5c;--teal:#2dd4bf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45}
+header{padding:28px 24px 8px;max-width:1500px;margin:auto}
+h1{margin:0 0 6px;font-size:1.7rem}
+.sub{color:var(--mut);font-size:.95rem}
+main{max-width:1500px;margin:auto;padding:8px 24px 48px}
+h2{margin:34px 0 12px;font-size:1.15rem;padding-left:12px;border-left:4px solid var(--blue)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h3{margin:0 0 8px;font-size:.9rem;color:var(--mut);font-weight:600}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+.kpi .v{font-size:1.9rem;font-weight:700;margin-top:4px}
+.kpi .u{font-size:.9rem;color:var(--mut);font-weight:500;margin-left:4px}
+.kpi small{display:block;color:var(--mut);margin-top:2px;font-size:.78rem}
+.chart{position:relative;height:260px}
+.chart.tall{height:310px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+td:first-child,th:first-child{text-align:left}
+.ok{color:var(--grn)}.warn{color:var(--org)}.bad{color:var(--red)}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:600;font-size:.8rem}
+.pill.ok{background:#12301f}.pill.warn{background:#3a2a10}.pill.bad{background:#3b1515}
+.note{background:#14202e;border:1px solid #23405f;border-radius:10px;padding:12px 16px;color:#cfe3ff;font-size:.9rem}
+.sim{color:var(--org);font-size:.75rem;font-weight:600;margin-left:6px}
+ul{margin:6px 0 0 18px;padding:0}
+footer{color:var(--mut);text-align:center;padding:20px;font-size:.85rem}
+@media(max-width:900px){.s2,.s3,.s4,.s5,.s6,.s7,.s8{grid-column:span 6}.s12{grid-column:span 12}.s6.big,.s8,.s7,.s5{grid-column:span 12}}
+@media(max-width:560px){.s2,.s3,.s4,.s5,.s6,.s7,.s8,.s12{grid-column:span 12}}
+</style>
+</head>
+<body>
+<header>
+<h1>Supervision énergétique : EMS conforme à l'ISO 50001</h1>
+<div class="sub">Usine textile · Plateforme IIoT : compteur Tasmota, MQTT, Telegraf, InfluxDB · Données des 30 derniers jours · <span id="maj"></span></div>
+</header>
+<main>
+<div class="note" id="note"></div>
+<div id="err" class="bad"></div>
+
+<h2>1 · Mesures électriques en temps réel (dernières valeurs)</h2>
+<div class="grid">
+<div class="card kpi s2"><h3>Puissance active</h3><div class="v" style="color:var(--org)"><span id="k_p">–</span><span class="u">W</span></div></div>
+<div class="card kpi s2"><h3>Tension</h3><div class="v" style="color:var(--grn)"><span id="k_v">–</span><span class="u">V</span></div></div>
+<div class="card kpi s2"><h3>Courant</h3><div class="v" style="color:var(--pur)"><span id="k_i">–</span><span class="u">A</span></div></div>
+<div class="card kpi s2"><h3>Énergie aujourd'hui</h3><div class="v" style="color:var(--blue)"><span id="k_e">–</span><span class="u">kWh</span></div></div>
+<div class="card kpi s2"><h3>Coût du jour</h3><div class="v" style="color:var(--yel)"><span id="k_c">–</span><span class="u">MAD</span></div><small>Tarif : 1,20 MAD/kWh</small></div>
+<div class="card kpi s2"><h3>Facteur de puissance</h3><div class="v" id="k_f_box"><span id="k_f">–</span></div><small>Cible : ≥ 0,9</small></div>
+</div>
+
+<h2>2 · Bilan de la période et indicateurs ISO 50001 (EnPI, SER)</h2>
+<div class="grid">
+<div class="card kpi s2"><h3>Index total cumulé</h3><div class="v"><span id="b_tot">–</span><span class="u">kWh</span></div></div>
+<div class="card kpi s2"><h3>Énergie sur la période</h3><div class="v"><span id="b_en">–</span><span class="u">kWh</span></div></div>
+<div class="card kpi s2"><h3>Coût sur la période</h3><div class="v"><span id="b_co">–</span><span class="u">MAD</span></div></div>
+<div class="card kpi s2"><h3>Pic de puissance</h3><div class="v" style="color:var(--red)"><span id="b_pic">–</span><span class="u">W</span></div></div>
+<div class="card kpi s2"><h3>SER provisoire</h3><div class="v" style="color:var(--teal)"><span id="b_ser">–</span><span class="u">W</span></div><small>Puissance moyenne mesurée</small></div>
+<div class="card kpi s2"><h3>EnPI <span class="sim">simulé</span></h3><div class="v" style="color:var(--grn)"><span id="b_enpi">–</span><span class="u">kWh/m</span></div><small>Énergie des ateliers par mètre de tissu</small></div>
+<div class="card s6"><h3>EnPI journalier (kWh par mètre) <span class="sim">simulé</span></h3><div class="chart"><canvas id="c_enpi"></canvas></div></div>
+<div class="card s6"><h3>Production de tissu par jour (m) <span class="sim">simulé</span></h3><div class="chart"><canvas id="c_prod"></canvas></div></div>
+</div>
+
+<h2>3 · Courbes de puissance et de qualité du réseau</h2>
+<div class="grid">
+<div class="card s12"><h3>Puissance active et référence SER (W)</h3><div class="chart tall"><canvas id="c_p"></canvas></div></div>
+<div class="card s4"><h3>Tension (V)</h3><div class="chart"><canvas id="c_v"></canvas></div></div>
+<div class="card s4"><h3>Courant (A)</h3><div class="chart"><canvas id="c_i"></canvas></div></div>
+<div class="card s4"><h3>Facteur de puissance (cos φ)</h3><div class="chart"><canvas id="c_f"></canvas></div></div>
+</div>
+
+<h2>4 · Consommation et coûts</h2>
+<div class="grid">
+<div class="card s4"><h3>Énergie consommée par jour (kWh)</h3><div class="chart"><canvas id="c_ej"></canvas></div></div>
+<div class="card s4"><h3>Coût par jour (MAD)</h3><div class="chart"><canvas id="c_cj"></canvas></div></div>
+<div class="card s4"><h3>Index total cumulé (kWh)</h3><div class="chart"><canvas id="c_tot"></canvas></div></div>
+</div>
+
+<h2>5 · Usages énergétiques significatifs (UES) par atelier <span class="sim">simulé</span></h2>
+<div class="grid">
+<div class="card s4"><h3>Répartition de l'énergie par atelier</h3><div class="chart tall"><canvas id="c_pie"></canvas></div></div>
+<div class="card s8"><h3>Puissance par atelier (kW)</h3><div class="chart tall"><canvas id="c_ues"></canvas></div></div>
+<div class="card s12"><h3>Synthèse des UES par atelier</h3><table id="t_ues"></table></div>
+</div>
+
+<h2>6 · Flux d'énergie et de fluides <span class="sim">simulé</span></h2>
+<div class="grid">
+<div class="card kpi s3"><h3>Vapeur consommée</h3><div class="v" style="color:var(--red)"><span id="f_Vapeur">–</span><span class="u">t</span></div></div>
+<div class="card kpi s3"><h3>Gaz consommé</h3><div class="v" style="color:var(--org)"><span id="f_Gaz">–</span><span class="u">m³</span></div></div>
+<div class="card kpi s3"><h3>Eau consommée</h3><div class="v" style="color:var(--blue)"><span id="f_Eau">–</span><span class="u">m³</span></div></div>
+<div class="card kpi s3"><h3>Air comprimé consommé</h3><div class="v" style="color:var(--pur)"><span id="f_Air">–</span><span class="u">m³</span></div></div>
+<div class="card s3"><h3>Débit de vapeur (kg/h)</h3><div class="chart"><canvas id="c_f1"></canvas></div></div>
+<div class="card s3"><h3>Débit de gaz (m³/h)</h3><div class="chart"><canvas id="c_f2"></canvas></div></div>
+<div class="card s3"><h3>Débit d'eau (m³/h)</h3><div class="chart"><canvas id="c_f3"></canvas></div></div>
+<div class="card s3"><h3>Débit d'air comprimé (m³/h)</h3><div class="chart"><canvas id="c_f4"></canvas></div></div>
+</div>
+
+<h2>7 · État de santé des machines</h2>
+<div class="grid">
+<div class="card kpi s3"><h3>Dernière mesure électrique</h3><div class="v" style="font-size:1.2rem" id="h_last">–</div></div>
+<div class="card kpi s3"><h3>Machines en alerte <span class="sim">simulé</span></h3><div class="v" id="h_alert">–</div><small>Santé inférieure à 70 %</small></div>
+<div class="card kpi s3"><h3>Écart de tension par rapport à 230 V</h3><div class="v" id="h_dv">–</div><small>Alerte au-delà de ± 5 %</small></div>
+<div class="card kpi s3"><h3>Qualité d'énergie</h3><div class="v" id="h_q">–</div><small>Conforme si cos φ ≥ 0,9</small></div>
+<div class="card s6"><h3>État de santé des machines <span class="sim">simulé</span></h3><table id="t_mach"></table></div>
+<div class="card s6"><h3>Vibration par machine (mm/s) <span class="sim">simulé</span></h3><div class="chart"><canvas id="c_vib"></canvas></div></div>
+<div class="card s12"><h3>Maintenance prédictive</h3>Analyse vibratoire et signature électrique (MCSA) avec Autoencoders et Isolation Forest pour détecter les défauts moteurs : déséquilibre de phase, usure de roulement, encrassement de filtre. Dans ce prototype, l'indice de santé est simulé à partir de la vibration et de la température.</div>
+</div>
+
+<h2>8 · Détection de défauts qualité par vision <span class="sim">simulé</span></h2>
+<div class="grid">
+<div class="card kpi s3"><h3>Défauts détectés</h3><div class="v" style="color:var(--org)"><span id="q_d">–</span></div></div>
+<div class="card kpi s3"><h3>Taux de rebut</h3><div class="v" id="q_r">–</div><small>Seuil d'alerte : 3 %</small></div>
+<div class="card kpi s3"><h3>Défauts pour 1000 m</h3><div class="v" style="color:var(--blue)"><span id="q_m">–</span></div></div>
+<div class="card kpi s3"><h3>Tissu produit</h3><div class="v" style="color:var(--teal)"><span id="q_p">–</span><span class="u">m</span></div></div>
+<div class="card s8"><h3>Défauts par jour et par type</h3><div class="chart tall"><canvas id="c_def"></canvas></div></div>
+<div class="card s4"><h3>Répartition des défauts par type</h3><div class="chart tall"><canvas id="c_defpie"></canvas></div></div>
+</div>
+
+<h2>9 · Recommandations prescriptives de l'IA</h2>
+<div class="grid">
+<div class="card s8"><h3>Recommandations générées à partir des données</h3><table id="t_rec"></table><p style="color:var(--mut);font-size:.85rem;margin:10px 0 0">Chaque ligne apparaît seulement quand la donnée le justifie. Règles actuelles ; l'IA explicable (SHAP, LIME) est une perspective.</p></div>
+<div class="card s4"><h3>Bénéfices attendus (objectifs estimés)</h3>
+<table><tr><th>Domaine</th><th>Impact estimé</th></tr>
+<tr><td>Consommation électrique</td><td>-8 % à -15 %</td></tr>
+<tr><td>Consommation thermique (gaz, vapeur)</td><td>-10 % à -20 %</td></tr>
+<tr><td>Taux de rebut</td><td>-25 % à -40 %</td></tr>
+<tr><td>Arrêts non planifiés</td><td>-30 %</td></tr></table>
+<p style="color:var(--mut);font-size:.85rem">Ce sont des objectifs estimés, pas des résultats mesurés. Perspective : jumeau numérique et simulation de scénarios (moteur IE4, récupérateur de chaleur).</p></div>
+</div>
+</main>
+<footer>Projet EMS ISO 50001 · Tableau de bord statique (instantané des données exportées d'InfluxDB)</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const TARIF=1.20;
+const COL={blue:'#4f9dff',org:'#ff9f43',grn:'#2ecc71',pur:'#a78bfa',yel:'#f4d35e',red:'#ff5c5c',teal:'#2dd4bf'};
+const PAL=['#4f9dff','#ff9f43','#2ecc71','#a78bfa','#f4d35e','#ff5c5c','#2dd4bf'];
+const fmt=(v,d=0)=>(v==null||isNaN(v))?'–':Number(v).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ok=a=>a.filter(x=>x!=null&&!isNaN(x));
+const last=a=>{const b=ok(a);return b.length?b[b.length-1]:null};
+const sum=a=>ok(a).reduce((s,x)=>s+x,0);
+const mean=a=>{const b=ok(a);return b.length?sum(b)/b.length:null};
+const max=a=>{const b=ok(a);return b.length?Math.max(...b):null};
+const pill=(txt,cls)=>'<span class="pill '+cls+'">'+txt+'</span>';
+function setText(id,v){const e=$(id);if(e)e.textContent=v}
+function setHTML(id,v){const e=$(id);if(e)e.innerHTML=v}
+
+function init(D){
+  Chart.defaults.color='#9aa4b2';Chart.defaults.borderColor='#262c38';Chart.defaults.font.family='system-ui,Segoe UI,Arial,sans-serif';
+  const T=D.t, L=T.map(s=>s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16));
+  const days=[...new Set(T.map(s=>s.slice(0,10)))];
+  const dl=days.map(d=>d.slice(8,10)+'/'+d.slice(5,7));
+  const byDay=(arr,fn)=>days.map(d=>fn(arr.filter((_,i)=>T[i].slice(0,10)===d)));
+  setText('maj','Données exportées le '+D.generated);
+  setHTML('note','<strong>Nature des données.</strong> '+D.note);
+
+  const E=D.elec, U=D.ues, F=D.fluides, M=D.machines, V=D.vision, PR=D.production;
+  // 1. Temps réel
+  const lp=last(E.power), lv=last(E.voltage), li=last(E.current), lf=last(E.factor), lt=last(E.today), tot=last(E.total);
+  setText('k_p',fmt(lp,0));setText('k_v',fmt(lv,1));setText('k_i',fmt(li,2));setText('k_e',fmt(lt,2));setText('k_c',fmt(lt*TARIF,2));
+  setText('k_f',fmt(lf,2));$('k_f_box').className='v '+(lf>=0.9?'ok':lf>=0.8?'warn':'bad');
+
+  // 2. Bilan
+  const eTot=ok(E.total), enPer=eTot.length?eTot[eTot.length-1]-eTot[0]:null;
+  setText('b_tot',fmt(tot,0));setText('b_en',fmt(enPer,1));setText('b_co',fmt(enPer*TARIF,0));
+  setText('b_pic',fmt(max(E.power),0));const ser=mean(E.power);setText('b_ser',fmt(ser,0));
+  const atel=Object.keys(U);
+  const uesTot=T.map((_,i)=>sum(atel.map(a=>U[a][i])));
+  const enUes=sum(uesTot), metres=sum(PR.metres);
+  setText('b_enpi',fmt(enUes/metres,3));
+  const enpiJ=days.map(d=>{const ix=T.map((s,i)=>s.slice(0,10)===d?i:-1).filter(i=>i>=0);const e=sum(ix.map(i=>uesTot[i])),m=sum(ix.map(i=>PR.metres[i]));return m>0?e/m:null});
+  const baseOpt=(extra={})=>Object.assign({responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false}},scales:{x:{ticks:{maxTicksLimit:8,maxRotation:0},grid:{display:false}},y:{grid:{color:'#262c38'}}}},extra);
+  const line=(id,labels,sets,opt)=>new Chart($(id),{type:'line',data:{labels,datasets:sets.map(s=>Object.assign({tension:.3,pointRadius:0,borderWidth:2,fill:s.fill||false,spanGaps:true},s))},options:opt||baseOpt()});
+  const bar=(id,labels,sets,stacked)=>new Chart($(id),{type:'bar',data:{labels,datasets:sets},options:baseOpt(stacked?{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:'#262c38'}}},plugins:{legend:{display:true,position:'bottom'}}}:{})});
+  const area=c=>c+'33';
+  bar('c_enpi',dl,[{data:enpiJ.map(v=>v==null?null:+v.toFixed(3)),backgroundColor:COL.grn}]);
+  bar('c_prod',dl,[{data:byDay(PR.metres,sum).map(v=>Math.round(v)),backgroundColor:COL.teal}]);
+
+  // 3. Courbes
+  const serLine=T.map(()=>ser);
+  line('c_p',L,[{label:'Puissance active',data:E.power,borderColor:COL.org,backgroundColor:area(COL.org),fill:true},{label:'SER (moyenne)',data:serLine,borderColor:COL.teal,borderDash:[6,4],borderWidth:1.5}],baseOpt({plugins:{legend:{display:true,position:'bottom'}}}));
+  line('c_v',L,[{data:E.voltage,borderColor:COL.grn,backgroundColor:area(COL.grn),fill:true}]);
+  line('c_i',L,[{data:E.current,borderColor:COL.pur,backgroundColor:area(COL.pur),fill:true}]);
+  line('c_f',L,[{label:'cos φ',data:E.factor,borderColor:COL.yel},{label:'Seuil 0,9',data:T.map(()=>0.9),borderColor:COL.red,borderDash:[6,4],borderWidth:1}],baseOpt({scales:{x:{ticks:{maxTicksLimit:6,maxRotation:0},grid:{display:false}},y:{min:0,max:1,grid:{color:'#262c38'}}}}));
+
+  // 4. Consommation et coûts
+  const totJ=byDay(E.total,last);
+  const eJ=totJ.map((v,i)=>i===0||v==null||totJ[i-1]==null?null:+(v-totJ[i-1]).toFixed(2));
+  bar('c_ej',dl,[{data:eJ,backgroundColor:COL.blue}]);
+  bar('c_cj',dl,[{data:eJ.map(v=>v==null?null:+(v*TARIF).toFixed(2)),backgroundColor:COL.org}]);
+  line('c_tot',L,[{data:E.total,borderColor:COL.teal,backgroundColor:area(COL.teal),fill:true}]);
+
+  // 5. UES
+  const eAt=atel.map(a=>sum(U[a]));
+  new Chart($('c_pie'),{type:'doughnut',data:{labels:atel,datasets:[{data:eAt.map(v=>Math.round(v)),backgroundColor:PAL,borderColor:'#181c25'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+  new Chart($('c_ues'),{type:'line',data:{labels:L,datasets:atel.map((a,i)=>({label:a,data:U[a],borderColor:PAL[i],backgroundColor:PAL[i]+'99',fill:true,pointRadius:0,borderWidth:1,tension:.3}))},options:baseOpt({scales:{x:{ticks:{maxTicksLimit:8,maxRotation:0},grid:{display:false}},y:{stacked:true,grid:{color:'#262c38'}}},plugins:{legend:{display:true,position:'bottom'}}})});
+  const totAt=sum(eAt);
+  setHTML('t_ues','<tr><th>Atelier</th><th>Énergie (kWh)</th><th>Part (%)</th><th>Puissance moyenne (kW)</th><th>Pic (kW)</th></tr>'+atel.map((a,i)=>'<tr><td>'+a+'</td><td>'+fmt(eAt[i],0)+'</td><td>'+fmt(eAt[i]/totAt*100,1)+'</td><td>'+fmt(mean(U[a]),0)+'</td><td>'+fmt(max(U[a]),0)+'</td></tr>').join(''));
+
+  // 6. Fluides
+  const fl=['Vapeur','Gaz','Eau','Air comprimé'], fc=[COL.red,COL.org,COL.blue,COL.pur], fid=['c_f1','c_f2','c_f3','c_f4'];
+  setText('f_Vapeur',fmt(sum(F['Vapeur'])/1000,1));setText('f_Gaz',fmt(sum(F['Gaz']),0));setText('f_Eau',fmt(sum(F['Eau']),0));setText('f_Air',fmt(sum(F['Air comprimé']),0));
+  fl.forEach((n,i)=>line(fid[i],L,[{data:F[n],borderColor:fc[i],backgroundColor:area(fc[i]),fill:true}]));
+
+  // 7. Santé des machines
+  const lastT=T.length?D.last_elec||T[T.length-1]:null;
+  setText('h_last',D.last_elec?D.last_elec.replace('T',' ').slice(0,16)+' UTC':'–');
+  const mn=Object.keys(M); const lastM=mn.map(n=>({n,vib:last(M[n].vibration),temp:last(M[n].temperature),s:last(M[n].sante)}));
+  const alerts=lastM.filter(m=>m.s<70).length;
+  setHTML('h_alert',alerts>0?pill(alerts+' en alerte','bad'):pill('Aucune','ok'));
+  const dv=(lv-230)/230*100;
+  setHTML('h_dv',pill((dv>=0?'+':'')+fmt(dv,1)+' %',Math.abs(dv)<5?'ok':Math.abs(dv)<10?'warn':'bad'));
+  setHTML('h_q',lf>=0.9?pill('CONFORME','ok'):pill('À CORRIGER','bad'));
+  setHTML('t_mach','<tr><th>Machine</th><th>Vibration (mm/s)</th><th>Température (°C)</th><th>Santé (%)</th></tr>'+lastM.map(m=>'<tr><td>'+m.n+'</td><td class="'+(m.vib>=4.5?'bad':m.vib>=3.5?'warn':'ok')+'">'+fmt(m.vib,1)+'</td><td>'+fmt(m.temp,1)+'</td><td class="'+(m.s<70?'bad':m.s<85?'warn':'ok')+'"><strong>'+fmt(m.s,0)+'</strong></td></tr>').join(''));
+  new Chart($('c_vib'),{type:'line',data:{labels:L,datasets:mn.map((n,i)=>({label:n,data:M[n].vibration,borderColor:PAL[i],pointRadius:0,borderWidth:1.6,tension:.3})).concat([{label:'Seuil d\'alerte 4,5',data:T.map(()=>4.5),borderColor:COL.red,borderDash:[6,4],borderWidth:1,pointRadius:0}])},options:baseOpt({plugins:{legend:{display:true,position:'bottom'}}})});
+
+  // 8. Vision
+  const types=Object.keys(V), nDef=sum(types.map(t=>sum(V[t]))), rebut=sum(PR.rebut_m);
+  setText('q_d',fmt(nDef,0));setText('q_m',fmt(nDef/metres*1000,1));setText('q_p',fmt(metres,0));
+  const tr=rebut/metres*100; setHTML('q_r',pill(fmt(tr,1)+' %',tr<3?'ok':tr<5?'warn':'bad'));
+  bar('c_def',dl,types.map((t,i)=>({label:t,data:byDay(V[t],sum),backgroundColor:PAL[i]})),true);
+  new Chart($('c_defpie'),{type:'doughnut',data:{labels:types,datasets:[{data:types.map(t=>sum(V[t])),backgroundColor:PAL,borderColor:'#181c25'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+
+  // 9. Recommandations
+  const rec=[];
+  if(lf!=null&&lf<0.9)rec.push(['Élevée','cos φ = '+fmt(lf,2),'Installer une batterie de condensateurs (compensation de l\'énergie réactive).']);
+  lastM.filter(m=>m.s<70).forEach(m=>rec.push(['Élevée',m.n+' : santé '+fmt(m.s,0)+' %','Planifier une maintenance préventive (analyse vibratoire).']));
+  if(tr>3)rec.push(['Moyenne','Taux de rebut = '+fmt(tr,1)+' %','Renforcer le contrôle qualité en amont de la teinture et du finissage.']);
+  const air=F['Air comprimé'], nuit=mean(air.filter((_,i)=>parseInt(T[i].slice(11,13))<5)), moy=mean(air);
+  if(nuit!=null&&moy&&nuit/moy*100>50)rec.push(['Moyenne','Débit nocturne = '+fmt(nuit/moy*100,0)+' % du débit moyen','Rechercher et réparer les fuites du réseau d\'air comprimé.']);
+  const iTop=eAt.indexOf(Math.max(...eAt));
+  rec.push(['Moyenne',atel[iTop]+' : '+fmt(eAt[iTop]/totAt*100,0)+' % de l\'énergie','Prioriser l\'audit énergétique et l\'optimisation de cet atelier (usage énergétique significatif).']);
+  if(lv!=null&&(lv<218.5||lv>241.5))rec.push(['Élevée','Tension = '+fmt(lv,0)+' V','Vérifier l\'alimentation : tension hors de 230 V ± 5 %.']);
+  setHTML('t_rec','<tr><th>Priorité</th><th>Constat</th><th>Recommandation</th></tr>'+rec.map(r=>'<tr><td>'+pill(r[0],r[0]==='Élevée'?'bad':'warn')+'</td><td style="text-align:left">'+r[1]+'</td><td style="text-align:left">'+r[2]+'</td></tr>').join(''));
+}
+fetch('data.json').then(r=>{if(!r.ok)throw new Error('data.json introuvable');return r.json()}).then(init).catch(e=>{$('err').textContent='Erreur de chargement des données : '+e.message});
+</script>
+</body>
+</html>
